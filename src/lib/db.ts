@@ -90,6 +90,10 @@ export interface Settings {
   vibrate: boolean
   keepAwake: boolean
   seeded?: boolean
+  driveClientId?: string
+  driveOn?: boolean
+  driveLast?: number
+  driveError?: string
 }
 
 export const DEFAULT_SETTINGS: Settings = {

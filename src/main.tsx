@@ -10,9 +10,11 @@ import './index.css'
 import App from './App'
 import { seedIfNeeded } from './lib/seed'
 import { registerSW } from 'virtual:pwa-register'
+import { watchPendingDrive } from './lib/drive'
 
 seedIfNeeded()
 navigator.storage?.persist?.()
 registerSW({ immediate: true })
+watchPendingDrive()
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)

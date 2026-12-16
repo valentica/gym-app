@@ -4,6 +4,7 @@ import { db, type Workout, type WorkoutEntry, type SetEntry, type Routine } from
 import { e1rm, fmtClock, fmtDay, lastSetsFor, num, setLabel } from '../lib/calc'
 import { useExMap, useNow, useSettings, go } from '../lib/hooks'
 import { rest, useRest, keepAwake, unlockAudio } from '../lib/rest'
+import { autoDriveBackup } from '../lib/drive'
 import { finishWorkout, routineChanged, saveRoutineFrom, saveWorkout } from '../lib/workout'
 import { ExercisePicker } from '../ui/ExercisePicker'
 import { Menu, Sheet, ask, toast } from '../ui/kit'
@@ -289,10 +290,13 @@ function FinishSheet({ open, onClose, w, routine }: { open: boolean; onClose: ()
   const [name, setName] = useState('')
   useEffect(() => { if (open) { setMode('keep'); setName(routine ? `${routine.name} (variante)` : w.name === 'Entreno libre' ? '' : w.name) } }, [open, routine, w.name])
   const go2 = async () => {
+    let ok!: () => void
+    autoDriveBackup(new Promise<void>(r => { ok = r }))
     const done = await finishWorkout(w)
     if (mode === 'update' && routine) await saveRoutineFrom(done, routine.name, routine.id)
     if (mode === 'new') await saveRoutineFrom(done, name.trim() || 'Rutina nueva')
     rest.stop()
+    ok()
     onClose()
     toast(mode === 'keep' ? 'Entreno guardado' : 'Entreno y rutina guardados')
     go(`/historial/${w.id}`)

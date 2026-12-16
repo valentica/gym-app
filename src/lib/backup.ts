@@ -4,7 +4,7 @@ import { ymd } from './calc'
 const toDataUrl = (b: Blob) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.onerror = rej; r.readAsDataURL(b) })
 const fromDataUrl = async (s: string) => (await fetch(s)).blob()
 
-export async function exportBackup(withPhotos: boolean) {
+export async function backupJson(withPhotos: boolean) {
   const s = await getSettings()
   const { apiKey: _k, ...settings } = s
   void _k
@@ -18,7 +18,11 @@ export async function exportBackup(withPhotos: boolean) {
     settings,
     photos,
   }
-  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' })
+  return JSON.stringify(data)
+}
+
+export async function exportBackup(withPhotos: boolean) {
+  const blob = new Blob([await backupJson(withPhotos)], { type: 'application/json' })
   const name = `gym-copia-${ymd(new Date())}${withPhotos ? '-con-fotos' : ''}.json`
   const file = new File([blob], name, { type: 'application/json' })
   let shared = false

@@ -4,6 +4,7 @@ import { fmtClock, fmtDate, fmtDay, num } from '../lib/calc'
 import { useSettings } from '../lib/hooks'
 import { commitImport, guessMuscle, interpret, type Parsed } from '../lib/importer'
 import { exportBackup, importBackup } from '../lib/backup'
+import { driveBackup, driveList, driveRestore, setDriveClient } from '../lib/drive'
 import { Back, Sheet, ask, toast } from '../ui/kit'
 import { I } from '../ui/icons'
 
@@ -18,6 +19,9 @@ export function Settings() {
   const [persisted, setPersisted] = useState<boolean | null>(null)
   const [usage, setUsage] = useState<string>('')
   const [showKey, setShowKey] = useState(false)
+  const [dFiles, setDFiles] = useState<{ id: string; name: string; modifiedTime: string }[] | null>(null)
+  const [dBusy, setDBusy] = useState(false)
+  useEffect(() => { if (s.driveClientId) setDriveClient(s.driveClientId) }, [s.driveClientId])
   useEffect(() => {
     navigator.storage?.persisted?.().then(setPersisted)
     navigator.storage?.estimate?.().then(e => e.usage != null && setUsage(`${num(e.usage / 1048576, 1)} MB usados`))
@@ -86,6 +90,29 @@ export function Settings() {
         <input ref={json} type="file" accept="application/json,.json" id="st-json" hidden onChange={e => onJson(e.target.files?.[0])} />
       </section>
 
+
+      <section className="sec">
+        <h2>Copia automática en Google Drive</h2>
+        <p className="mute small" style={{ marginBottom: 12 }}>Al terminar cada entreno se sube una copia (sin fotos) a una carpeta privada de la app en tu Drive: la última y una por semana de las 8 últimas. Si no hay cobertura, se sube cuando vuelva.</p>
+        {s.driveOn && <div className={'note' + (s.driveError ? ' warn' : '')} style={{ marginBottom: 12 }}>
+          {s.driveLast ? `Última copia en Drive: ${fmtDate(s.driveLast)} a las ${new Date(s.driveLast).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}.` : 'Activada.'}{s.driveError ? ` Último intento: ${s.driveError}.` : ''}
+        </div>}
+        <label className="f" style={{ marginBottom: 10 }}><span>ID de cliente de Google</span>
+          <input type="text" id="st-gclient" placeholder="…apps.googleusercontent.com" defaultValue={s.driveClientId ?? ''} autoComplete="off"
+            onBlur={e => { const v = e.target.value.trim() || undefined; saveSettings({ driveClientId: v }); setDriveClient(v) }} /></label>
+        <div className="row wrap">
+          <button className="btn dark grow" disabled={!s.driveClientId || dBusy} onClick={async () => {
+            setDBusy(true)
+            try { await driveBackup(true); toast('Copia subida a Drive') } catch (e) { toast((e as Error).message) }
+            setDBusy(false)
+          }}><I n="upload" />{s.driveOn ? 'Copiar ahora' : 'Conectar con Google'}</button>
+          {s.driveOn && <button className="btn grow" disabled={dBusy} onClick={async () => {
+            try { setDFiles(await driveList()) } catch (e) { toast((e as Error).message) }
+          }}><I n="download" />Restaurar de Drive</button>}
+        </div>
+        {s.driveOn && <button className="link" onClick={() => saveSettings({ driveOn: false })}>Desactivar copia automática</button>}
+      </section>
+
       <section className="sec">
         <h2>Importar historial</h2>
         <p className="mute small" style={{ marginBottom: 12 }}>Exporta tus datos desde los ajustes de Liftoff (archivo CSV) y elígelo aquí. También vale el CSV de Strong o Hevy. Si importas dos veces el mismo archivo, los entrenos repetidos se saltan.</p>
@@ -115,6 +142,18 @@ export function Settings() {
         }}><I n="trash" />Borrar todos los datos</button>
         <p className="mute tiny" style={{ marginTop: 16 }}>Versión {__APP_VERSION__}</p>
       </section>
+
+      <Sheet open={!!dFiles} onClose={() => setDFiles(null)} title="Copias en Drive">
+        <p className="mute small" style={{ marginBottom: 10 }}>Al restaurar se sustituyen los datos actuales de este móvil.</p>
+        <div className="list">{dFiles?.map(f => (
+          <button key={f.id} className="item" onClick={async () => {
+            if (!(await ask('¿Restaurar esta copia?', 'Se sustituyen todos los datos actuales.', 'Restaurar', true))) return
+            try { const r = await driveRestore(f.id); setDFiles(null); toast(`Restaurados ${r.workouts} entrenos`) } catch (e) { toast((e as Error).message) }
+          }}>
+            <div className="grow"><div className="t">{f.name === 'gym-copia-ultima.json' ? 'Última copia' : `Semana del ${f.name.slice(17, 27)}`}</div><div className="s">{fmtDate(new Date(f.modifiedTime).getTime())}</div></div>
+          </button>
+        ))}{dFiles?.length === 0 && <p className="empty">No hay copias todavía.</p>}</div>
+      </Sheet>
 
       <Sheet open={!!parsed} onClose={() => setParsed(null)} title={`Importar de ${parsed?.source}`}>
         {parsed && <div className="stack">
