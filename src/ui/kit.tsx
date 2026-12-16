@@ -40,7 +40,10 @@ export function Toaster() {
   const [msg, setMsg] = useState<string | null>(null)
   useEffect(() => {
     let t: number
-    toastFn = s => { setMsg(s); clearTimeout(t); t = window.setTimeout(() => setMsg(null), 2600) }
+    toastFn = s => { setMsg(s); clearTimeout(t); t = window.setTimeout(() => setMsg(null), 2200) }
+    const h = () => window.setTimeout(() => setMsg(null), 900)
+    window.addEventListener('hashchange', h)
+    return () => window.removeEventListener('hashchange', h)
   }, [])
   return msg ? <div className="toast" role="status">{msg}</div> : null
 }
