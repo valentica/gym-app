@@ -105,6 +105,7 @@ export const DEFAULT_SETTINGS: Settings = {
   vibrate: true,
   keepAwake: true,
   aiModel: 'claude-haiku-5-5',
+  driveClientId: '614161880976-0o4dq823pd1daa5v51n7dl1h2ngpmppk.apps.googleusercontent.com',
 }
 
 export const db = new Dexie('gym') as Dexie & {
